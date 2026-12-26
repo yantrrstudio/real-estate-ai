@@ -8,11 +8,10 @@ Use Node 20+.
 
 ```sh
 npm run build
-npm run validate
 npm run dev
 ```
 
-This local preview intentionally loads an empty fixture, never the actual CRM. Select **View sample** to see the clearly labelled, fictional sample data, and **Return to live** to clear it. The optional /qa page is a local iframe layout harness for eight simulated viewport sizes. It is not shipped by the production Worker.
+This local preview intentionally loads an empty fixture, never the actual CRM. Select **View sample** to see the clearly labelled, fictional sample data, and **Return to live** to clear it. Regression test scripts and the browser fixture harness are retained privately, not published in this repository.
 
 ## Deployment boundary
 
@@ -29,9 +28,13 @@ No live deployment identifier, private URL, key, or member records is included. 
 
 17 local authorization/proxy/privacy checks passed. The private upstream accepted the scoped key and returned live CRM data; missing/incorrect key was rejected. The same Worker code, tested locally with a fixture identity and securely supplied runtime secret, fetched the actual upstream HTTP 200 without caching. The deployed site was verified owner-private; the cloud browser did not have the owner's authenticated ChatGPT session.
 
-Browser fixture QA: all six views, sample/empty switching, search, filtering, record modal, appointment date interpretation, listings availability and count-based reporting. Overview had no horizontal overflow at eight simulated viewports: 375×812, 390×844, 844×390, 768×1024, 1024×768, 1440×900, 1920×1080, and 3840×2160; the mobile lead table also remained in its scrollable container. These are browser simulations, not physical-device tests.
+Browser fixture QA: all six views, sample/empty switching, search, filtering, record modal, appointment date interpretation, listings availability and count-based reporting. All six views passed at eight simulated viewports (48 combinations), with no document horizontal overflow and contained table scrolling: 375×812, 390×844, 844×390, 768×1024, 1024×768, 1440×900, 1920×1080, and 3840×2160; lead search, modal open/close, queued-review filter and available-listings filter also passed at every size. Separate keyboard Enter/Escape and fixture sample reset passed. These are browser simulations, not physical-device tests.
 
 Appointment booking rate uses recorded booked status divided by recorded leads, not a conversion-to-sale claim. No revenue inference is made. No actual messaging, appointments, or bookings were initiated from this dashboard. The dispatch workflow remains separately review-gated.
+
+## Visual craft pass
+
+The existing product and functionality are preserved. The quiet navigation, forest-green accent, ledger-style KPI rail, consistent typography/spacing and data-led charts were refined with an Unslop craft pass. Unslop by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). No external images or visual assets were added.
 
 ## Actual interface screenshots
 

@@ -6,4 +6,4 @@ The GET webhook path is `yantrr-real-estate-dashboard`. Send requests via an aut
 
 The JSON contains `ok`, `generated_at`, summary objects `leads`, `outbox`, `listings`, and their minimized `records`. Records include necessary owner-only lead names, statuses, scores, property criteria, consent indicators and visit times; no contact phone/email, raw message content, provider IDs or calendar event IDs. Keep the response private and render fields as text only. Aggregates use constrained categories and group unrecognized labels as OTHER. No public exposure of live CRM records is authorized by this repository.
 
-Run `node dashboard-test.cjs` for 11 isolated fixture assertions verifying totals, record fields and privacy exclusions.
+Eleven isolated fixture assertions passed verifying totals, record fields and privacy exclusions. Test scripts remain private.

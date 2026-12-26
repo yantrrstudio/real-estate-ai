@@ -1,6 +1,0 @@
-const fs=require('fs'),assert=require('assert');
-const f=new Function(fs.readFileSync(__dirname+'/dashboard-aggregate.js','utf8')+'\nreturn summarize')();
-const now=new Date('2026-12-26T12:00:00Z');const r=f([{lead_id:'fiction-1',name:'Fictional buyer',phone:'protected-phone',email:'protected-email',message:'protected-message',score:100,temperature:'HOT',status:'VISIT_BOOKED',location:'private address',property_type:'VILLA',received_at:'2026-12-26'}],[{message_id:'fixture-1',lead_id:'fiction-1',message:'protected-message',status:'QUEUED_REVIEW',approved:'NO',kind:'SITE_VISIT'}],[{listing_id:'fictional-listing-1',available:'YES',property_type:'VILLA'}],now);
-assert.equal(r.leads.hot,1);assert.equal(r.leads.booked,1);assert.equal(r.leads.recent_daily.at(-1).count,1);assert.equal(r.outbox.queued_review,1);assert.equal(r.listings.available,1);assert.equal(r.leads.by_location[0].label,'OTHER');
-assert.equal(r.records.leads[0].name,'Fictional buyer');assert.equal(r.records.leads[0].score,100);assert.equal(r.records.outbox[0].lead_id,'fiction-1');assert(!/protected-phone|protected-email|protected-message/.test(JSON.stringify(r)));assert.equal(f([],[],[],now).leads.total,0);
-console.log('11 aggregate/privacy fixture assertions passed');

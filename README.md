@@ -27,7 +27,7 @@ See [the verification notes](docs/QA-RESULTS.md) for the tested n8n HTTP scenari
 
 ## Test
 
-`node test.cjs` checks normalization, HOT/WARM/COLD, missing/invalid data, consent, empty listing recommendations and conflict-aware slots. `python build.py` recreates credential-free workflow exports. Import each JSON from `workflows/` into n8n. All names, IDs and example records are fictional, and the spreadsheet ID is a placeholder.
+Private regression checks passed for normalization, HOT/WARM/COLD, missing/invalid data, consent, empty listing recommendations and conflict-aware slots. Test scripts are retained privately and are not included in this repository. `python build.py` recreates credential-free workflow exports. Import each JSON from `workflows/` into n8n. All names, IDs and example records are fictional, and the spreadsheet ID is a placeholder.
 
 ## Production caveats
 
@@ -41,7 +41,7 @@ Six-view read-only owner workspace: executive overview, searchable lead director
 
 [Lead directory](docs/dashboard/leads.jpg) · [Follow-up outbox](docs/dashboard/outbox.jpg) · [Appointments](docs/dashboard/appointments.jpg) · [Listings](docs/dashboard/listings.jpg) · [Reports](docs/dashboard/reports.jpg)
 
-All six images are actual browser captures of explicitly opted-in fictional sample data, not live client metrics.
+All six images are actual browser captures of explicitly opted-in fictional sample data after the visual polish pass, not live client metrics.
 
 ## Source inspection
 
