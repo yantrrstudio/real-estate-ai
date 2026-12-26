@@ -1,0 +1,65 @@
+{
+  "tabs": {
+    "Leads": [
+      "lead_id",
+      "received_at",
+      "name",
+      "phone",
+      "email",
+      "budget",
+      "location",
+      "property_type",
+      "timeline",
+      "message",
+      "consent_whatsapp",
+      "consent_site_visit",
+      "score",
+      "temperature",
+      "score_source",
+      "score_reason",
+      "recommendations",
+      "follow_up",
+      "status",
+      "visit_start",
+      "visit_end",
+      "event_id",
+      "updated_at"
+    ],
+    "Settings": [
+      "key",
+      "value",
+      "description"
+    ],
+    "Outbox": [
+      "message_id",
+      "lead_id",
+      "created_at",
+      "phone",
+      "kind",
+      "message",
+      "status",
+      "approved",
+      "sent_at",
+      "provider_id"
+    ],
+    "Listings": [
+      "listing_id",
+      "title",
+      "location",
+      "property_type",
+      "price_inr",
+      "url",
+      "available"
+    ]
+  },
+  "settings": {
+    "mode": "REVIEW",
+    "ai_enabled": "NO",
+    "timezone": "Asia/Kolkata",
+    "office_start": "9",
+    "office_end": "18",
+    "slot_minutes": "60",
+    "calendar_id": "REPLACE_WITH_DEDICATED_CALENDAR_ID",
+    "twilio_from": "REPLACE_WITH_WHATSAPP_SENDER"
+  }
+}

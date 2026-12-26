@@ -1,0 +1,961 @@
+{
+  "name": "Yantrr Estate | 02 Approved site visit and WhatsApp dispatch",
+  "nodes": [
+    {
+      "id": "0910acdd-7525-4569-885a-33d25f3dcc8f",
+      "name": "Delivery safety",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -320
+      ],
+      "parameters": {
+        "content": "## 02 \u2022 Approved site visits & WhatsApp\nInactive until configured. Dedicated calendar, Twilio credentials and owner approval needed. Each message must be consented and approved in Outbox. IN_PROGRESS prevents blind replay.",
+        "width": 440,
+        "height": 180,
+        "color": 5
+      }
+    },
+    {
+      "id": "0ddaeb1d-8f3c-4588-a223-db971dece97e",
+      "name": "Owner-approved dispatch",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "estate-approved-dispatch",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "7b0db392-f773-4869-a18e-3617facd0a83"
+    },
+    {
+      "id": "147c6f7d-969b-4335-a01d-e3ffba1cc195",
+      "name": "Read settings",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Settings",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "6ab9bb6b-0b43-4531-8928-786f16a57486",
+      "name": "Read outbox",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Outbox",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "750e04c5-082b-4c98-8dbd-a24cadd1bdb9",
+      "name": "Read leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "f2c1b3e6-a90b-4026-8c7c-7e7556d196d1",
+      "name": "Validate approval",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Original Yantrr Studio implementation. Public inspection only; no credentials.\nconst cleanText = (v,max=240) => String(v??'').trim().replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g,'').slice(0,max);\nconst yes = v => ['yes','true','1','on'].includes(String(v??'').trim().toLowerCase());\nfunction normalize(raw, now=new Date()) {\n  const get=(...keys)=>{for(const k of keys){const v=raw[k];if(v!==null && v!==undefined && String(v).trim()!=='')return v;}return ''};\n  const name=cleanText(get('name','full_name','fullName','client_name'),100);\n  let phone=cleanText(get('phone','contact_number','phone_number','mobile','From'),40).replace(/^whatsapp:/i,'').replace(/[^+0-9]/g,'');\n  if(/^\\d{10}$/.test(phone))phone='+91'+phone;else if(/^91\\d{10}$/.test(phone))phone='+'+phone;\n  const email=cleanText(get('email','client_email'),200).toLowerCase();\n  if(!name||!/^\\+[1-9]\\d{7,14}$/.test(phone)|| (email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)))return {valid:false,error:'Please supply a name, E.164 phone and valid optional email.'};\n  const data={lead_id:'RE-'+phone.slice(1),received_at:now.toISOString(),name,phone,email,budget:cleanText(get('budget','budget_inr')),location:cleanText(get('location','preferred_location')),property_type:cleanText(get('property_type','propertyType','property')),timeline:cleanText(get('timeline','purchase_timeline')),message:cleanText(get('message','notes','inquiry'),1200),consent_whatsapp:yes(get('consent_whatsapp','whatsapp_consent','consent')),consent_site_visit:yes(get('consent_site_visit','visit_consent'))};\n  return {valid:true,data};\n}\nconst norm=v=>String(v??'').trim().toLowerCase();\nconst qualified=v=>v && !['unknown','n/a','na','not sure','none','undecided','-'].includes(norm(v));\nfunction classify(lead) {\n  const validBudget=qualified(lead.budget)&& /[0-9]/.test(lead.budget);\n  const evidence={budget:validBudget,location:!!qualified(lead.location),property_type:!!qualified(lead.property_type),timeline:!!qualified(lead.timeline),purchase_intent:/\\b(buy|purchase|book|visit|invest|move|ready|rent|interested)\\b/i.test(lead.message)};\n  const score=Object.values(evidence).filter(Boolean).length*20;\n  return {score,temperature:score>=80?'HOT':score>=50?'WARM':'COLD',score_source:'RULES',score_reason:Object.entries(evidence).map(([k,v])=>k+': '+(v?'present':'missing')).join('; '),evidence};\n}\nfunction matchListings(lead,rows,limit) {\n  const budget = Number(String(lead.budget).replace(/,/g,'').match(/[\\d.]+/)?.[0]||0)*( /crore|\\bcr\\b/i.test(lead.budget)?1e7:/lakh|\\blac\\b/i.test(lead.budget)?1e5:/\\bk\\b/i.test(lead.budget)?1000:1);\n  return rows.filter(r=>r.listing_id&&yes(r.available)&&(!lead.location||norm(r.location).includes(norm(lead.location)))&&(!lead.property_type||norm(r.property_type).includes(norm(lead.property_type)))&&(!budget||(Number(r.price_inr)>0&&Number(r.price_inr)<=budget))).slice(0,limit).map(r=>({id:cleanText(r.listing_id,100),title:cleanText(r.title,100),location:cleanText(r.location,80),price:Number(r.price_inr)||0,url:/^https:\\/\\//i.test(r.url||'')?cleanText(r.url,500):''}));\n}\nfunction proposal(lead,grade,listings) {\n  const recommendations=matchListings(lead,listings,grade.temperature==='WARM'?3:grade.temperature==='COLD'?2:3);\n  const first=lead.name.split(/\\s+/)[0];\n  const texts=recommendations.map(r=>r.title+' ('+r.location+', \u20b9'+r.price.toLocaleString('en-IN')+')').join('; ');\n  const msg=grade.temperature==='HOT'?'Hi '+first+', thanks for your property inquiry. Our team can arrange a site visit. Please confirm your preferred time.':grade.temperature==='WARM'?'Hi '+first+', thank you for your inquiry. '+(texts?'Matching listings: '+texts+'. ':'We are checking available properties. ')+'Could you confirm your preferred location, budget and timeline?':'Hi '+first+', thank you for your interest. '+(texts?'Options to explore: '+texts+'. ':'We will confirm matching options before sharing a property report. ')+'Tell us your requirements when you are ready.';\n  return {recommendations,follow_up:msg,status:grade.temperature==='HOT'?'VISIT_REVIEW':'FOLLOW_UP_REVIEW'};\n}\nfunction nextSlot(events,now=new Date(),{office_start=9,office_end=18,slot_minutes=60}={}) {\n  const offset=330*60000, ms=slot_minutes*60000;\n  let base=new Date(now.getTime()+offset);base.setUTCHours(0,0,0,0);\n  const toMillis=v=>{if(!v)return NaN;if(/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return new Date(v+'T00:00:00+05:30').getTime();return new Date(v).getTime()};\n  const conflicts=events.filter(x=>x.status!=='cancelled'&&x.transparency!=='transparent').map(x=>[toMillis(x.start?.dateTime||x.start?.date||x.start),toMillis(x.end?.dateTime||x.end?.date||x.end)]);\n  for(let d=0;d<14;d++)for(let m=office_start*60;m+slot_minutes<=office_end*60;m+=slot_minutes){let s=base.getTime()+d*86400000+m*60000-offset,e=s+ms;if(s<=now.getTime()+30*60000||conflicts.some(([a,b])=>!Number.isFinite(a)||!Number.isFinite(b)||s<b&&e>a))continue;return {slot_start:new Date(s).toISOString(),slot_end:new Date(e).toISOString()};}return null;\n}\n\nconst input=$('Owner-approved dispatch').first().json.body||{},settings=Object.fromEntries($('Read settings').all().filter(i=>i.json.key).map(i=>[i.json.key,String(i.json.value)]));\nconst row=$('Read outbox').all().map(i=>i.json).find(i=>i.message_id===input.message_id);const lead=$input.all().map(i=>i.json).find(i=>i.lead_id===row?.lead_id);\nconst ok=settings.mode==='LIVE'&&row&&lead&&row.approved==='YES'&&row.status==='QUEUED_REVIEW'&&lead.consent_whatsapp==='YES'&&/^\\+[1-9]\\d{7,14}$/.test(String(settings.twilio_from||''))&&row.phone===lead.phone&&['SITE_VISIT','WARM_FOLLOW_UP','COLD_FOLLOW_UP'].includes(row.kind)&&(row.kind!=='SITE_VISIT'||(lead.consent_site_visit==='YES'&&lead.email&&settings.calendar_id&&!settings.calendar_id.startsWith('REPLACE')&&!lead.event_id));return [{json:{ok:!!ok,settings,row,lead}}];"
+      }
+    },
+    {
+      "id": "f9558f28-3408-4ee8-9b73-07950356fcae",
+      "name": "Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5b006b50-febb-4a4a-a824-517671ec0ee8",
+              "leftValue": "={{ $json.ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "876eda59-fcf4-4483-b5f7-362e1950da16",
+      "name": "Rejected",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        280
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{ok:false,error:'Not authorized. Check LIVE mode, explicit approval, consent, configured provider and status.'}}];"
+      }
+    },
+    {
+      "id": "dfb34569-8b67-4c72-bc95-93dd6ab14081",
+      "name": "Return rejected",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1680,
+        280
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 403,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "private, no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "4ce875a3-f96d-4fc5-812d-507b33f5f6aa",
+      "name": "Mark pending delivery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const r=$('Validate approval').first().json.row;return [{json:{...r,status:'IN_PROGRESS'}}];"
+      }
+    },
+    {
+      "id": "3a2ce5e5-5854-438a-8b92-31ea22625fa3",
+      "name": "Persist in progress",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Outbox",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "message_id"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt",
+          "cellFormat": "RAW"
+        }
+      }
+    },
+    {
+      "id": "22718de3-be99-4f43-8e04-5443bc5d3090",
+      "name": "Site visit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "06e777ba-572a-41af-9f02-a7c16e913d22",
+              "leftValue": "={{ $('Validate approval').first().json.row.kind === 'SITE_VISIT' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "245d61bb-725c-4abb-903d-63f15d62401b",
+      "name": "Calendar get busy events",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        2160,
+        -200
+      ],
+      "parameters": {
+        "resource": "event",
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "={{ $('Validate approval').first().json.settings.calendar_id }}",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "timeMin": "={{ $now.toISO() }}",
+        "timeMax": "={{ $now.plus({days:14}).toISO() }}",
+        "options": {
+          "singleEvents": true
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "74394ee9-305f-4b25-a668-71fcd7277679",
+      "name": "Find conflict-free appointment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        -200
+      ],
+      "parameters": {
+        "jsCode": "// Original Yantrr Studio implementation. Public inspection only; no credentials.\nconst cleanText = (v,max=240) => String(v??'').trim().replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g,'').slice(0,max);\nconst yes = v => ['yes','true','1','on'].includes(String(v??'').trim().toLowerCase());\nfunction normalize(raw, now=new Date()) {\n  const get=(...keys)=>{for(const k of keys){const v=raw[k];if(v!==null && v!==undefined && String(v).trim()!=='')return v;}return ''};\n  const name=cleanText(get('name','full_name','fullName','client_name'),100);\n  let phone=cleanText(get('phone','contact_number','phone_number','mobile','From'),40).replace(/^whatsapp:/i,'').replace(/[^+0-9]/g,'');\n  if(/^\\d{10}$/.test(phone))phone='+91'+phone;else if(/^91\\d{10}$/.test(phone))phone='+'+phone;\n  const email=cleanText(get('email','client_email'),200).toLowerCase();\n  if(!name||!/^\\+[1-9]\\d{7,14}$/.test(phone)|| (email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)))return {valid:false,error:'Please supply a name, E.164 phone and valid optional email.'};\n  const data={lead_id:'RE-'+phone.slice(1),received_at:now.toISOString(),name,phone,email,budget:cleanText(get('budget','budget_inr')),location:cleanText(get('location','preferred_location')),property_type:cleanText(get('property_type','propertyType','property')),timeline:cleanText(get('timeline','purchase_timeline')),message:cleanText(get('message','notes','inquiry'),1200),consent_whatsapp:yes(get('consent_whatsapp','whatsapp_consent','consent')),consent_site_visit:yes(get('consent_site_visit','visit_consent'))};\n  return {valid:true,data};\n}\nconst norm=v=>String(v??'').trim().toLowerCase();\nconst qualified=v=>v && !['unknown','n/a','na','not sure','none','undecided','-'].includes(norm(v));\nfunction classify(lead) {\n  const validBudget=qualified(lead.budget)&& /[0-9]/.test(lead.budget);\n  const evidence={budget:validBudget,location:!!qualified(lead.location),property_type:!!qualified(lead.property_type),timeline:!!qualified(lead.timeline),purchase_intent:/\\b(buy|purchase|book|visit|invest|move|ready|rent|interested)\\b/i.test(lead.message)};\n  const score=Object.values(evidence).filter(Boolean).length*20;\n  return {score,temperature:score>=80?'HOT':score>=50?'WARM':'COLD',score_source:'RULES',score_reason:Object.entries(evidence).map(([k,v])=>k+': '+(v?'present':'missing')).join('; '),evidence};\n}\nfunction matchListings(lead,rows,limit) {\n  const budget = Number(String(lead.budget).replace(/,/g,'').match(/[\\d.]+/)?.[0]||0)*( /crore|\\bcr\\b/i.test(lead.budget)?1e7:/lakh|\\blac\\b/i.test(lead.budget)?1e5:/\\bk\\b/i.test(lead.budget)?1000:1);\n  return rows.filter(r=>r.listing_id&&yes(r.available)&&(!lead.location||norm(r.location).includes(norm(lead.location)))&&(!lead.property_type||norm(r.property_type).includes(norm(lead.property_type)))&&(!budget||(Number(r.price_inr)>0&&Number(r.price_inr)<=budget))).slice(0,limit).map(r=>({id:cleanText(r.listing_id,100),title:cleanText(r.title,100),location:cleanText(r.location,80),price:Number(r.price_inr)||0,url:/^https:\\/\\//i.test(r.url||'')?cleanText(r.url,500):''}));\n}\nfunction proposal(lead,grade,listings) {\n  const recommendations=matchListings(lead,listings,grade.temperature==='WARM'?3:grade.temperature==='COLD'?2:3);\n  const first=lead.name.split(/\\s+/)[0];\n  const texts=recommendations.map(r=>r.title+' ('+r.location+', \u20b9'+r.price.toLocaleString('en-IN')+')').join('; ');\n  const msg=grade.temperature==='HOT'?'Hi '+first+', thanks for your property inquiry. Our team can arrange a site visit. Please confirm your preferred time.':grade.temperature==='WARM'?'Hi '+first+', thank you for your inquiry. '+(texts?'Matching listings: '+texts+'. ':'We are checking available properties. ')+'Could you confirm your preferred location, budget and timeline?':'Hi '+first+', thank you for your interest. '+(texts?'Options to explore: '+texts+'. ':'We will confirm matching options before sharing a property report. ')+'Tell us your requirements when you are ready.';\n  return {recommendations,follow_up:msg,status:grade.temperature==='HOT'?'VISIT_REVIEW':'FOLLOW_UP_REVIEW'};\n}\nfunction nextSlot(events,now=new Date(),{office_start=9,office_end=18,slot_minutes=60}={}) {\n  const offset=330*60000, ms=slot_minutes*60000;\n  let base=new Date(now.getTime()+offset);base.setUTCHours(0,0,0,0);\n  const toMillis=v=>{if(!v)return NaN;if(/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return new Date(v+'T00:00:00+05:30').getTime();return new Date(v).getTime()};\n  const conflicts=events.filter(x=>x.status!=='cancelled'&&x.transparency!=='transparent').map(x=>[toMillis(x.start?.dateTime||x.start?.date||x.start),toMillis(x.end?.dateTime||x.end?.date||x.end)]);\n  for(let d=0;d<14;d++)for(let m=office_start*60;m+slot_minutes<=office_end*60;m+=slot_minutes){let s=base.getTime()+d*86400000+m*60000-offset,e=s+ms;if(s<=now.getTime()+30*60000||conflicts.some(([a,b])=>!Number.isFinite(a)||!Number.isFinite(b)||s<b&&e>a))continue;return {slot_start:new Date(s).toISOString(),slot_end:new Date(e).toISOString()};}return null;\n}\n\nconst {settings}= $('Validate approval').first().json;const slot=nextSlot($input.all().map(x=>x.json).filter(e=>e.id||e.start),new Date(),{office_start:Number(settings.office_start)||9,office_end:Number(settings.office_end)||18,slot_minutes:Number(settings.slot_minutes)||60});return [{json:{slot,found:!!slot}}];"
+      }
+    },
+    {
+      "id": "ebb24d87-2f79-40b9-ae09-b90604d105ef",
+      "name": "Slot found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        -200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "aa032bc4-ad92-4f64-89e2-943f201c3c4a",
+              "leftValue": "={{ $json.found === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "07c71856-992f-4662-b29c-d593ad7d1bd7",
+      "name": "No appointment slot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const r=$('Validate approval').first().json.row;return [{json:{...r,approved:'NO',status:'NO_SLOT'}}];"
+      }
+    },
+    {
+      "id": "041b1343-fa5d-4a41-8ac9-e20455aabfe1",
+      "name": "Save no slot",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3120,
+        180
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Outbox",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "message_id"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt",
+          "cellFormat": "RAW"
+        }
+      }
+    },
+    {
+      "id": "ffc866f8-d6c2-46fe-8c88-2e06a1eeed87",
+      "name": "No slot response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        180
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{ok:false,status:'NO_SLOT',message:'No suitable slot in next 14 days; owner review required.'}}];"
+      }
+    },
+    {
+      "id": "4cab8441-d7ef-497b-9b92-252326c93aa6",
+      "name": "Return no slot",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        3600,
+        180
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 409,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "private, no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "3509529d-d240-4ce6-9bee-04b4aadaea34",
+      "name": "Create calendar event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        2880,
+        -260
+      ],
+      "parameters": {
+        "resource": "event",
+        "operation": "create",
+        "calendar": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Validate approval').first().json.settings.calendar_id }}"
+        },
+        "start": "={{ $('Find conflict-free appointment').first().json.slot.slot_start }}",
+        "end": "={{ $('Find conflict-free appointment').first().json.slot.slot_end }}",
+        "additionalFields": {
+          "summary": "={{ 'Property site visit: '+$('Validate approval').first().json.lead.name }}",
+          "description": "={{ 'Site visit, lead '+$('Validate approval').first().json.lead.lead_id }}",
+          "attendees": [
+            "={{ $('Validate approval').first().json.lead.email }}"
+          ],
+          "sendUpdates": "all"
+        }
+      }
+    },
+    {
+      "id": "8ce61226-3d4e-4fdd-9f8f-7533a7fadf09",
+      "name": "Save confirmed visit record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        -260
+      ],
+      "parameters": {
+        "jsCode": "\nconst {lead}=$('Validate approval').first().json,slot=$('Find conflict-free appointment').first().json.slot,e=$input.first().json;if(!e.id)throw Error('Calendar did not return event ID');return [{json:{...lead,status:'VISIT_BOOKED',visit_start:slot.slot_start,visit_end:slot.slot_end,event_id:e.id,updated_at:new Date().toISOString()}}];"
+      }
+    },
+    {
+      "id": "fe3519ed-87bf-4e46-a8b4-b39291ec4740",
+      "name": "Update lead booking",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3360,
+        -260
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt",
+          "cellFormat": "RAW"
+        }
+      }
+    },
+    {
+      "id": "f7d1f383-6805-4b0e-833c-664f6339b20c",
+      "name": "Prepare booked visit confirmation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        -260
+      ],
+      "parameters": {
+        "jsCode": "\nconst {row,lead,settings}=$('Validate approval').first().json;const s=$('Find conflict-free appointment').first().json.slot;return [{json:{from:settings.twilio_from,to:lead.phone,message:'Hello '+lead.name+', your site visit is booked for '+new Date(s.slot_start).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST. Please reply if you need to reschedule.'}}];"
+      }
+    },
+    {
+      "id": "fd1bd857-d230-4431-ba6f-765068a06e8b",
+      "name": "Prepare warm or cold message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        -20
+      ],
+      "parameters": {
+        "jsCode": "const {row,lead,settings}=$('Validate approval').first().json;return [{json:{from:settings.twilio_from,to:lead.phone,message:row.message}}];"
+      }
+    },
+    {
+      "id": "9b9f119a-7719-4fda-8a4c-ea83e23325b8",
+      "name": "Send opt-in WhatsApp",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        3840,
+        -120
+      ],
+      "parameters": {
+        "resource": "sms",
+        "operation": "send",
+        "from": "={{ $json.from }}",
+        "to": "={{ $json.to }}",
+        "toWhatsapp": true,
+        "message": "={{ $json.message }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "61078af2-78a0-4301-9b23-a146e851f924",
+      "name": "Record provider response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "const r=$('Validate approval').first().json.row,p=$input.first().json;if(!p.sid)throw Error('Provider did not return message ID');return [{json:{...r,status:'SENT',sent_at:new Date().toISOString(),provider_id:p.sid}}];"
+      }
+    },
+    {
+      "id": "f6d416b3-1c23-4944-abc4-70a9a367e8bb",
+      "name": "Persist sent record",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4320,
+        -120
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Outbox",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "message_id"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt",
+          "cellFormat": "RAW"
+        }
+      }
+    },
+    {
+      "id": "cfb0d654-1afb-4935-a04f-fc2a41802ff2",
+      "name": "Delivery result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4560,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{ok:true,status:'SENT',message_id:$('Validate approval').first().json.row.message_id}}];"
+      }
+    },
+    {
+      "id": "732ff8cc-c82e-4bbc-b435-b02c1be7b75c",
+      "name": "Return dispatch status",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        4800,
+        -120
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "private, no-store"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Owner-approved dispatch": {
+      "main": [
+        [
+          {
+            "node": "Read settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read settings": {
+      "main": [
+        [
+          {
+            "node": "Read outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read outbox": {
+      "main": [
+        [
+          {
+            "node": "Read leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read leads": {
+      "main": [
+        [
+          {
+            "node": "Validate approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate approval": {
+      "main": [
+        [
+          {
+            "node": "Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Mark pending delivery",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rejected": {
+      "main": [
+        [
+          {
+            "node": "Return rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark pending delivery": {
+      "main": [
+        [
+          {
+            "node": "Persist in progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist in progress": {
+      "main": [
+        [
+          {
+            "node": "Site visit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Site visit?": {
+      "main": [
+        [
+          {
+            "node": "Calendar get busy events",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare warm or cold message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar get busy events": {
+      "main": [
+        [
+          {
+            "node": "Find conflict-free appointment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find conflict-free appointment": {
+      "main": [
+        [
+          {
+            "node": "Slot found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slot found?": {
+      "main": [
+        [
+          {
+            "node": "Create calendar event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No appointment slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No appointment slot": {
+      "main": [
+        [
+          {
+            "node": "Save no slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save no slot": {
+      "main": [
+        [
+          {
+            "node": "No slot response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No slot response": {
+      "main": [
+        [
+          {
+            "node": "Return no slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create calendar event": {
+      "main": [
+        [
+          {
+            "node": "Save confirmed visit record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save confirmed visit record": {
+      "main": [
+        [
+          {
+            "node": "Update lead booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update lead booking": {
+      "main": [
+        [
+          {
+            "node": "Prepare booked visit confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare booked visit confirmation": {
+      "main": [
+        [
+          {
+            "node": "Send opt-in WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare warm or cold message": {
+      "main": [
+        [
+          {
+            "node": "Send opt-in WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send opt-in WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Record provider response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record provider response": {
+      "main": [
+        [
+          {
+            "node": "Persist sent record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist sent record": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery result": {
+      "main": [
+        [
+          {
+            "node": "Return dispatch status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}
