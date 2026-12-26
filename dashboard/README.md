@@ -34,7 +34,7 @@ Appointment booking rate uses recorded booked status divided by recorded leads, 
 
 ## Visual craft pass
 
-The existing product and functionality are preserved. The quiet navigation, forest-green accent, ledger-style KPI rail, consistent typography/spacing and data-led charts were refined with an Unslop craft pass. Unslop by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). No external images or visual assets were added.
+Design guidance adaptation credit: Unslop by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Actual interface screenshots
 

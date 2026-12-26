@@ -1,6 +1,6 @@
 # Real Estate AI Agent — Yantrr Studio
 
-An independently implemented, n8n-based inquiry qualification and site-visit workflow, based on the publicly described architecture of Ai with Rajpalsinh's [tutorial](https://www.youtube.com/watch?v=GqZ_-C4UwwQ). No paid template, creator JSON or proprietary visual assets are included.
+An n8n-based inquiry qualification and site-visit workflow with a private owner dashboard.
 
 ## Workflow architecture
 
@@ -31,7 +31,7 @@ Private regression checks passed for normalization, HOT/WARM/COLD, missing/inval
 
 ## Production caveats
 
-The tutorial's automatic messaging and visit booking are deliberately review-gated; WhatsApp credentials, dedicated Calendar OAuth, private Ollama availability, consent, and approved WhatsApp templates must be verified first. Duplicate submissions receive an API acknowledgment, not repeat WhatsApp messages. The portfolio is a showcase, not a representation that real bookings or notifications were sent.
+Automatic messaging and visit booking are deliberately review-gated; WhatsApp credentials, dedicated Calendar OAuth, private Ollama availability, consent, and approved WhatsApp templates must be verified first. Duplicate submissions receive an API acknowledgment, not repeat WhatsApp messages. The portfolio is a showcase, not a representation that real bookings or notifications were sent.
 
 ## Private owner dashboard (Estate Intelligence)
 
