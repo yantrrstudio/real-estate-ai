@@ -1,0 +1,5 @@
+dist/
+worker/index.js
+.env
+*.local
+.openai/

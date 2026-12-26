@@ -33,6 +33,16 @@ See [the verification notes](docs/QA-RESULTS.md) for the tested n8n HTTP scenari
 
 The tutorial's automatic messaging and visit booking are deliberately review-gated; WhatsApp credentials, dedicated Calendar OAuth, private Ollama availability, consent, and approved WhatsApp templates must be verified first. Duplicate submissions receive an API acknowledgment, not repeat WhatsApp messages. The portfolio is a showcase, not a representation that real bookings or notifications were sent.
 
+## Private owner dashboard (Estate Intelligence)
+
+Six-view read-only owner workspace: executive overview, searchable lead directory, follow-up review outbox, recorded appointments, property listings and count-based reports. Live CRM records remain private; no personal data, credentials or private deployment URLs are published. [Dashboard setup and tests](dashboard/README.md) · [Read-only dashboard API](docs/DASHBOARD-API.md).
+
+![Estate Intelligence overview — fictional sample](docs/dashboard/overview.jpg)
+
+[Lead directory](docs/dashboard/leads.jpg) · [Follow-up outbox](docs/dashboard/outbox.jpg) · [Appointments](docs/dashboard/appointments.jpg) · [Listings](docs/dashboard/listings.jpg) · [Reports](docs/dashboard/reports.jpg)
+
+All six images are actual browser captures of explicitly opted-in fictional sample data, not live client metrics.
+
 ## Source inspection
 
 Copyright © 2026 Yantrr Studio. All rights reserved. Public display permits reading and evaluating the implementation only. No license to reproduce, distribute, sell, adapt or deploy this source is granted; contact the owner for permission. Third-party software and references remain subject to their respective licenses.

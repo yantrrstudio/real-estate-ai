@@ -1,0 +1,206 @@
+{
+  "name": "Yantrr Estate | 03 Read-only analytics dashboard",
+  "nodes": [
+    {
+      "id": "61c24d21-2f61-4d5a-b2c2-4477ec874e3f",
+      "name": "Read-only GET",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "yantrr-real-estate-dashboard",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://dashboard.invalid"
+        }
+      },
+      "webhookId": "20cd2eaf-955a-44ea-b330-9176d8689510"
+    },
+    {
+      "id": "539ab021-ef33-4233-aa49-dbe5abd991b6",
+      "name": "Read Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        250,
+        0
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "8065dda9-e815-4719-8743-18a445feb25e",
+      "name": "Read Outbox",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Outbox",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "1305b4ff-cb82-4d11-9fcf-cd55fa493c8b",
+      "name": "Read Listings",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        750,
+        0
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Listings",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "0bc2196b-8297-427d-8101-5fc482c06cac",
+      "name": "Aggregate safe data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        0
+      ],
+      "parameters": {
+        "jsCode": "function summarize(leadInput,outboxInput,listingInput,now=new Date()) {\n  const rows=(items,key)=>items.filter(x=>x&&typeof x==='object'&&typeof x[key]==='string'&&x[key].trim());\n  const leads=rows(leadInput,'lead_id'),out=rows(outboxInput,'message_id'),listing=rows(listingInput,'listing_id');\n  const norm=x=>String(x||'').trim().toUpperCase();\n  const count=(items,key,value)=>items.filter(x=>norm(x[key])===value).length;\n  const enumLabel=(value,allowed)=>allowed.includes(norm(value))?norm(value):'OTHER';\n  const prop=['APARTMENT','FLAT','VILLA','PLOT','LAND','HOUSE','OFFICE','COMMERCIAL','RETAIL','WAREHOUSE','STUDIO','PENTHOUSE','FARMHOUSE','BUNGALOW','CONDO','DUPLEX'];\n  const locations=['AHMEDABAD','BENGALURU','BANGALORE','CHANDIGARH','CHENNAI','DELHI','FARIDABAD','GANDHINAGAR','GHAZIABAD','GOA','GREATER NOIDA','GURUGRAM','GURGAON','HYDERABAD','INDORE','JAIPUR','KOCHI','KOLKATA','LUCKNOW','MUMBAI','NAVI MUMBAI','NEW DELHI','NOIDA','PUNE','RAJKOT','SURAT','THANE','VADODARA'];\n  const leadStatuses=['VISIT_BOOKED','VISIT_REVIEW','SITE_VISIT_REVIEW','HOT_REVIEW','WARM_REVIEW','COLD_REVIEW','RECOMMENDATION_REVIEW','FOLLOW_UP_REVIEW','NEW','HOT','WARM','COLD','IN_PROGRESS','CONTACTED','CLOSED','QUALIFIED','NO_WHATSAPP_CONSENT','QUEUED_REVIEW','NO_SLOT','APPOINTMENT_REVIEW','REVIEW'];\n  const outStatuses=['QUEUED_REVIEW','NO_WHATSAPP_CONSENT','IN_PROGRESS','SENT','NO_SLOT','FAILED','REJECTED','CANCELLED'];\n  const kinds=['SITE_VISIT','WARM_FOLLOW_UP','COLD_FOLLOW_UP'];\n  const by=(items,key,allowed)=>{const m=new Map();for(const x of items){const k=enumLabel(x[key],allowed);m.set(k,(m.get(k)||0)+1)}return [...m].map(([label,count])=>({label,count})).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label))};\n  const dateOf=x=>{const d=new Date(x);return Number.isNaN(d.getTime())?null:d.toISOString().slice(0,10)};\n  const dayCounts=Array.from({length:14},(_,i)=>{const d=new Date(now.getTime()-(13-i)*86400000);const date=dateOf(d);return {date,count:leads.filter(x=>dateOf(x.received_at)===date).length}});\n  const str=x=>String(x??'').slice(0,180);\n  const num=x=>Number.isFinite(Number(x))?Number(x):0;\n  const pick=(row,keys)=>Object.fromEntries(keys.map(k=>[k,str(row[k])]));\n  const safeRows={\n    leads:leads.map(x=>({...pick(x,['lead_id','name','status','temperature','location','property_type','timeline','received_at','updated_at','consent_whatsapp','consent_site_visit','visit_start','visit_end']),score:num(x.score),budget:num(x.budget)})),\n    outbox:out.map(x=>pick(x,['message_id','lead_id','kind','status','approved','created_at','sent_at'])),\n    listings:listing.map(x=>({...pick(x,['listing_id','title','location','property_type','available']),price_inr:num(x.price_inr)}))\n  };\n  return {\n    records:safeRows,\n    ok:true,generated_at:now.toISOString(),\n    leads:{total:leads.length,hot:count(leads,'temperature','HOT'),warm:count(leads,'temperature','WARM'),cold:count(leads,'temperature','COLD'),booked:count(leads,'status','VISIT_BOOKED'),by_status:by(leads,'status',leadStatuses),by_property:by(leads,'property_type',prop),by_location:by(leads,'location',locations),recent_daily:dayCounts},\n    outbox:{total:out.length,queued_review:count(out,'status','QUEUED_REVIEW'),approved:count(out,'approved','YES'),sent:count(out,'status','SENT'),no_consent:count(out,'status','NO_WHATSAPP_CONSENT'),in_progress:count(out,'status','IN_PROGRESS'),by_status:by(out,'status',outStatuses),by_kind:by(out,'kind',kinds)},\n    listings:{total:listing.length,available:count(listing,'available','YES'),by_property:by(listing,'property_type',prop)}\n  }\n}\n\nreturn [{json:summarize($('Read Leads').all().map(x=>x.json),$('Read Outbox').all().map(x=>x.json),$('Read Listings').all().map(x=>x.json))}];\n"
+      }
+    },
+    {
+      "id": "94bdcc4a-5c15-438b-9f1c-75541c4ce066",
+      "name": "Return aggregate data",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1250,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "private, no-store"
+              },
+              {
+                "name": "X-Content-Type-Options",
+                "value": "nosniff"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Read-only GET": {
+      "main": [
+        [
+          {
+            "node": "Read Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Leads": {
+      "main": [
+        [
+          {
+            "node": "Read Outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Outbox": {
+      "main": [
+        [
+          {
+            "node": "Read Listings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Listings": {
+      "main": [
+        [
+          {
+            "node": "Aggregate safe data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate safe data": {
+      "main": [
+        [
+          {
+            "node": "Return aggregate data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}
